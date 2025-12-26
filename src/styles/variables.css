@@ -1,0 +1,33 @@
+/**
+ * 全局 CSS 变量
+ *
+ * 用于定义 Tailwind 之外的全局 CSS 变量
+ * 这些变量可以在 Less/CSS 模块中使用
+ */
+
+:root {
+  /* 设计稿基准宽度（用于移动端适配） */
+  --design-width: 375px;
+
+  /* 主题色 */
+  --primary-color: #1890ff;
+  --success-color: #52c41a;
+  --warning-color: #faad14;
+  --error-color: #f5222d;
+
+  /* 文字颜色 */
+  --text-primary: #333333;
+  --text-secondary: #666666;
+  --text-tertiary: #999999;
+  --text-disabled: #cccccc;
+
+  /* 背景色 */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f5f5f5;
+  --bg-tertiary: #fafafa;
+
+  /* 边框色 */
+  --border-color: #e8e8e8;
+  --border-color-light: #f0f0f0;
+}
+

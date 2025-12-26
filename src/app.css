@@ -1,0 +1,5 @@
+/* @config "../tailwind.config.mjs"; */
+@import "tailwindcss";
+@import "weapp-tailwindcss";
+
+
