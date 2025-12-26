@@ -1,0 +1,1184 @@
+---
+globs: '**/*.{less,css}'
+description: 样式编写规范 - 以 Tailwind 为主，Less/CSS 作为补充（BEM 命名、CSS 变量、小程序适配）
+---
+
+# 样式编写规范（Tailwind 优先）
+
+> ⚠️ **核心原则**：本项目 **优先使用 TailwindCSS 原子类** 完成布局与视觉样式（直接写在 `className` / `class` 上）。
+> `.less` / `.css` 文件仅在以下场景使用：
+> - 全局 CSS 变量定义
+> - 第三方组件样式覆盖
+> - 复杂动画效果
+> - 无法用 TailwindCSS 实现的特殊样式
+
+## 🎯 TailwindCSS 优先使用
+
+### 使用原则
+
+**90% 的样式应该使用 TailwindCSS 原子类实现，只有 10% 的样式需要使用 Less/CSS。**
+
+### weapp-tailwindcss 适配
+
+本项目使用 **weapp-tailwindcss** 实现 TailwindCSS 在小程序环境中的完美适配。
+
+#### 工作原理
+
+weapp-tailwindcss 会在构建时自动：
+- 将 Tailwind 类名（如 `flex`、`bg-blue-500`）转换为小程序兼容的样式
+- 处理 rem 到 rpx 的单位转换（通过 `rem2rpx: true` 配置）
+- 优化样式输出，减少包体积
+- 支持所有 Tailwind 功能（响应式、状态变体、自定义类等）
+
+#### 项目配置
+
+1. **Webpack 插件配置**（`config/index.ts`）：
+   ```typescript
+   import { UnifiedWebpackPluginV5 } from 'weapp-tailwindcss/webpack'
+   
+   // 在 mini.webpackChain 中配置
+   chain.merge({
+     plugin: {
+       install: {
+         plugin: UnifiedWebpackPluginV5,
+         args: [{
+           rem2rpx: true,  // 自动将 rem 转换为 rpx
+           injectAdditionalCssVarScope: true,  // 注入 CSS 变量作用域
+           cssEntries: [path.resolve(__dirname, '../src/app.css')],  // CSS 入口文件
+         }],
+       },
+     },
+   })
+   ```
+
+2. **CSS 导入**（`src/app.css`）：
+   ```css
+   @import "tailwindcss";
+   @import "weapp-tailwindcss";
+   ```
+
+3. **Postinstall 脚本**（`package.json`）：
+   ```json
+   {
+     "scripts": {
+       "postinstall": "weapp-tw patch --clear-cache"
+     }
+   }
+   ```
+
+#### 使用方式
+
+直接使用 Tailwind 类名，无需额外配置，weapp-tailwindcss 会自动处理：
+
+```tsx
+// ✅ 直接使用 Tailwind 类名
+<View className='flex items-center justify-center bg-blue-500 text-white rounded-lg p-4'>
+  <Text className='text-lg font-semibold'>按钮</Text>
+</View>
+
+// ✅ 支持响应式
+<View className='w-full md:w-1/2 lg:w-1/3'>
+  <Text>响应式布局</Text>
+</View>
+
+// ✅ 支持状态变体
+<View className='bg-blue-500 active:bg-blue-600 disabled:opacity-50'>
+  <Text>交互状态</Text>
+</View>
+```
+
+#### 注意事项
+
+- ✅ **直接使用 Tailwind 类名**：无需担心兼容性，weapp-tailwindcss 会自动转换
+- ✅ **支持所有 Tailwind 功能**：响应式、状态变体、自定义类等
+- ✅ **自动单位转换**：rem 自动转换为 rpx（通过 `rem2rpx: true` 配置）
+- ⚠️ **首次安装依赖**：会自动执行 `weapp-tw patch` 命令，用于补丁 Taro 相关文件
+- ⚠️ **样式问题排查**：如遇样式不生效，可运行 `pnpm postinstall` 重新执行 patch
+- ⚠️ **H5 端**：H5 端不需要 weapp-tailwindcss，会自动跳过处理
+
+更多信息请查看 [weapp-tailwindcss 官方文档](https://weapp-tw.icebreaker.top/)
+
+### Icon 方案：Iconify + lucide
+
+本项目通过 `@egoist/tailwindcss-icons` 插件集成 **Iconify 图标体系**：
+
+- **默认图标集合**：`lucide`
+- Tailwind 图标类名统一格式：`i-集合名-图标名`
+  - 推荐：`i-lucide-xxx`（例如：`i-lucide-search`、`i-lucide-user`、`i-lucide-chevron-right`）
+- 所有新页面、新组件中，如无特殊说明，**默认使用 lucide 图标集合**
+
+在 `tailwind.config.js` 中已开启：
+
+```js
+iconsPlugin({
+  collections: getIconCollections(['mdi', 'lucide']),
+})
+```
+
+> 约定：业务代码中优先使用 `lucide` 图标，`mdi` 仅作为补充或兼容老代码使用。
+
+#### ✅ 推荐：在 Taro 组件中使用 Iconify 图标类
+
+```tsx
+import { View, Text } from '@tarojs/components'
+
+const SearchBar = () => {
+  return (
+    <View className='flex items-center rounded-full bg-slate-100 px-3 py-2'>
+      {/* lucide 图标：放在 View / Text 上都可以，本质是一个带背景的图标类 */}
+      <View className='i-lucide-search mr-2 h-4 w-4 text-slate-500' />
+      <Text className='text-sm text-slate-500'>搜索职位 / 公司</Text>
+    </View>
+  )
+}
+```
+
+#### ❌ 避免：随意使用未约定的图标集合
+
+```tsx
+// ❌ 不推荐：使用未在 tailwind.config.js 中声明的集合名
+<View className='i-heroicons-outline-search' />
+
+// ✅ 正确：统一使用已约定的 lucide 集合
+<View className='i-lucide-search' />
+```
+
+### ✅ 推荐：使用 TailwindCSS
+
+```tsx
+// ✅ 正确：优先使用 TailwindCSS 原子类
+import { View, Text, Button } from '@tarojs/components'
+
+const MyComponent = () => {
+  return (
+    <View className='min-h-screen bg-slate-50 px-4 py-6'>
+      <View className='mb-4 rounded-xl bg-white p-4 shadow'>
+        <Text className='block text-lg font-semibold text-slate-900'>
+          标题
+        </Text>
+        <Text className='mt-1 block text-sm text-slate-500'>
+          描述文字
+        </Text>
+      </View>
+
+      <View className='mt-4 flex h-12 items-center justify-center rounded-lg bg-blue-500 text-white active:bg-blue-600'>
+        <Text>按钮</Text>
+      </View>
+    </View>
+  )
+}
+```
+
+### ❌ 避免：不必要的 Less/CSS 文件
+
+```tsx
+// ❌ 错误：简单的样式应该用 TailwindCSS，不需要单独的 CSS 文件
+// index.tsx
+import styles from './index.module.less'
+
+<View className={styles.container}>
+  <Text className={styles.title}>标题</Text>
+</View>
+
+// index.module.less（不必要）
+.container {
+  padding: 16px;
+  background: #f5f5f5;
+}
+.title {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+// ✅ 正确：直接用 TailwindCSS
+<View className='p-4 bg-slate-100'>
+  <Text className='text-lg font-bold'>标题</Text>
+</View>
+```
+
+### 常用 TailwindCSS 类名参考
+
+#### 布局 (Layout)
+
+```tsx
+// Flexbox
+className='flex'                    // display: flex
+className='flex-col'                // flex-direction: column
+className='items-center'            // align-items: center
+className='justify-between'         // justify-content: space-between
+className='gap-4'                   // gap: 1rem
+
+// Grid
+className='grid grid-cols-3 gap-4'  // grid 布局
+
+// 定位
+className='relative'                // position: relative
+className='absolute top-0 right-0'  // position: absolute
+className='fixed bottom-0'          // position: fixed
+```
+
+#### 间距 (Spacing)
+
+```tsx
+// Padding
+className='p-4'                     // padding: 1rem
+className='px-4 py-2'               // padding: 0.5rem 1rem
+className='pt-2 pb-4 pl-6 pr-8'     // 分别设置各方向
+
+// Margin
+className='m-4'                     // margin: 1rem
+className='mx-auto'                 // margin: 0 auto (水平居中)
+className='mt-4 mb-2'               // 分别设置上下
+```
+
+#### 尺寸 (Sizing)
+
+```tsx
+className='w-full'                  // width: 100%
+className='h-screen'                // height: 100vh
+className='w-64 h-32'               // width: 16rem, height: 8rem
+className='min-h-screen'            // min-height: 100vh
+className='max-w-2xl'               // max-width: 42rem
+```
+
+#### 文字 (Typography)
+
+```tsx
+className='text-lg'                 // font-size: 1.125rem
+className='font-bold'               // font-weight: 700
+className='text-center'             // text-align: center
+className='text-slate-900'          // color: 文字颜色
+className='text-sm text-slate-500'  // 小号文字 + 灰色
+className='line-clamp-2'            // 最多显示 2 行
+```
+
+#### 背景与边框 (Background & Border)
+
+```tsx
+className='bg-white'                // background-color: white
+className='bg-blue-500'             // background-color: blue-500
+className='bg-gradient-to-r from-blue-500 to-purple-500'  // 渐变背景
+
+className='border border-gray-300'  // border: 1px solid
+className='rounded-lg'              // border-radius: 0.5rem
+className='rounded-full'            // border-radius: 9999px
+```
+
+#### 阴影与效果 (Effects)
+
+```tsx
+className='shadow'                  // box-shadow
+className='shadow-lg'               // 大阴影
+className='opacity-50'              // opacity: 0.5
+className='backdrop-blur-sm'        // backdrop-filter: blur
+```
+
+#### 交互状态 (Interactive)
+
+```tsx
+className='active:bg-blue-600'      // 点击时的背景色
+className='disabled:opacity-50'     // 禁用时的透明度
+```
+
+### 小程序适配：rpx 单位（weapp-tailwindcss 自动处理）
+
+通过 weapp-tailwindcss 的 `rem2rpx: true` 配置，Tailwind 的 rem 单位会自动转换为 rpx：
+
+```tsx
+// ✅ 推荐：直接使用 Tailwind 标准类名，weapp-tailwindcss 会自动转换
+className='w-full'                  // width: 100% (小程序中自动适配)
+className='text-base'               // font-size: 1rem → 自动转换为 rpx
+className='p-4'                    // padding: 1rem → 自动转换为 rpx
+
+// ✅ 也可以：直接使用 rpx 单位（任意值语法）
+className='w-[750rpx]'              // width: 750rpx
+className='text-[28rpx]'            // font-size: 28rpx
+className='p-[20rpx]'               // padding: 20rpx
+
+// ⚠️ 注意：weapp-tailwindcss 会自动处理 rem → rpx 转换，无需手动转换
+```
+
+### TailwindCSS 组合使用示例
+
+```tsx
+// 卡片组件
+<View className='rounded-xl bg-white p-4 shadow-lg'>
+  <Text className='text-lg font-semibold text-slate-900 mb-2'>
+    卡片标题
+  </Text>
+  <Text className='text-sm text-slate-500'>
+    卡片描述
+  </Text>
+</View>
+
+// 按钮组件
+<View className='flex items-center justify-center h-12 px-6 rounded-lg bg-blue-500 text-white active:bg-blue-600'>
+  <Text>点击按钮</Text>
+</View>
+
+// 列表项
+<View className='flex items-center gap-4 p-4 border-b border-gray-200'>
+  <View className='w-12 h-12 rounded-full bg-gray-300' />
+  <View className='flex-1'>
+    <Text className='text-base font-medium text-slate-900'>
+      列表项标题
+    </Text>
+    <Text className='text-sm text-slate-500 mt-1'>
+      列表项描述
+    </Text>
+  </View>
+  <Text className='text-blue-500'>></Text>
+</View>
+```
+
+### TailwindCSS 与 Less/CSS 混合使用
+
+当需要使用 Less/CSS 时，可以混合使用：
+
+```tsx
+// ✅ 推荐：TailwindCSS 作为基础样式，Less/CSS 用于特殊样式
+import styles from './index.module.less'
+
+<View className={`flex items-center p-4 bg-white ${styles.specialAnimation}`}>
+  <Text className='text-lg font-semibold'>内容</Text>
+</View>
+
+// index.module.less（仅包含特殊样式）
+.specialAnimation {
+  animation: fadeIn 0.3s ease-out;
+}
+```
+
+```tsx
+// ❌ 不推荐：能用 TailwindCSS 实现的样式却用 Less/CSS
+// index.module.less
+.container {
+  padding: 16px;
+  background: white;
+  border-radius: 8px;
+}
+
+// ✅ 正确：直接用 TailwindCSS
+<View className='p-4 bg-white rounded-lg'>
+  {/* 内容 */}
+</View>
+```
+
+## 📝 何时使用 Less/CSS
+
+### 使用场景
+
+只在以下情况下才使用 Less/CSS 文件：
+
+1. **全局 CSS 变量**（放在 `src/styles/variables.css`）
+2. **第三方组件样式覆盖**（需要更高的优先级）
+3. **复杂动画效果**（keyframes、复杂的 transform 等）
+4. **无法用 TailwindCSS 实现的特殊样式**（如某些伪元素、复杂的 CSS 函数等）
+
+### 示例：需要 Less/CSS 的场景
+
+```tsx
+// ✅ 合理使用 Less/CSS：复杂动画
+// index.module.less
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animatedCard {
+  animation: fadeInUp 0.3s ease-out;
+}
+
+// index.tsx
+import styles from './index.module.less'
+
+<View className={`bg-white p-4 ${styles.animatedCard}`}>
+  {/* 内容 */}
+</View>
+```
+
+```tsx
+// ✅ 合理使用 Less/CSS：第三方组件样式覆盖
+// index.module.less
+:global(.nut-button) {
+  border-radius: 8px;
+  height: 44px;
+}
+
+// ✅ 合理使用 Less/CSS：全局 CSS 变量
+// src/styles/variables.css
+:root {
+  --primary-color: #1890ff;
+  --spacing-base: 16px;
+}
+```
+
+## 🎨 BEM 命名规范
+
+> ⚠️ **注意**：BEM 命名规范仅在需要使用 Less/CSS Modules 时才使用。
+> 如果样式完全使用 TailwindCSS 实现，则不需要创建 Less/CSS 文件，也不需要遵循 BEM 命名。
+
+### BEM 命名结构
+
+```
+Block_Element__Modifier
+```
+
+### 核心规则
+
+1. **Block（块）**：独立的组件，使用小驼峰（camelCase）
+2. **Element（元素）**：Block 的组成部分，使用**单下划线 `_`** 连接
+3. **Modifier（修饰符）**：Block 或 Element 的变体，使用**双下划线 `__`** 连接
+
+### 详细说明
+
+#### Block 命名
+
+- 第一个单词小写，后续单词首字母大写
+- 页面建议使用 `页面名 + Page` 格式
+- 组件建议使用功能名称
+
+```less
+// ✅ 正确
+.loginPage {
+} // 登录页面
+.homePage {
+} // 首页
+.userCard {
+} // 用户卡片
+.productList {
+} // 产品列表
+.navBar {
+} // 导航栏
+
+// ❌ 错误
+.LoginPage {
+} // 不使用 PascalCase
+.login-page {
+} // 不使用 kebab-case
+.login_page {
+} // 不使用 snake_case
+```
+
+#### Element 命名
+
+- Block 名称 + 单下划线 `_` + 元素名称（小驼峰）
+- 表示 Block 的组成部分
+
+```less
+// ✅ 正确
+.loginPage_header {
+} // 登录页的头部
+.loginPage_form {
+} // 登录页的表单
+.loginPage_submitButton {
+} // 登录页的提交按钮
+.userCard_avatar {
+} // 用户卡片的头像
+.userCard_userName {
+} // 用户卡片的用户名
+
+// ❌ 错误
+.loginPage-header {
+} // 使用 `-`
+.loginPage__header {
+} // 使用 `__`（这是 Modifier）
+.header {
+} // 缺少 Block 前缀
+.loginPageHeader {
+} // 直接连接（无分隔符）
+```
+
+#### Modifier 命名
+
+- Block/Element 名称 + 双下划线 `__` + 修饰符名称（小驼峰）
+- 表示状态、变体或不同版本
+
+```less
+// ✅ 正确：Block 的 Modifier
+.loginPage__loading {
+} // 登录页的加载状态
+.loginPage__disabled {
+} // 登录页的禁用状态
+.userCard__active {
+} // 用户卡片的激活状态
+.userCard__compact {
+} // 用户卡片的紧凑模式
+
+// ✅ 正确：Element 的 Modifier
+.loginPage_button__primary {
+} // 登录页按钮的主要样式
+.loginPage_button__disabled {
+} // 登录页按钮的禁用状态
+.userCard_avatar__large {
+} // 用户卡片头像的大尺寸
+
+// ❌ 错误
+.loginPage-loading {
+} // 使用 `-`
+.loginPage--loading {
+} // 使用 `--`（已禁止）
+.loginPage_loading {
+} // 使用单下划线（这是 Element）
+```
+
+### 命名对照表
+
+| 类型               | 连接符     | 示例                         | 场景                |
+| ------------------ | ---------- | ---------------------------- | ------------------- |
+| Block              | 无         | `.loginPage`                 | 独立组件            |
+| Element            | `_`        | `.loginPage_header`          | Block 的组成部分    |
+| Modifier           | `__`       | `.loginPage__loading`        | Block 的状态/变体   |
+| Element + Modifier | `_` + `__` | `.loginPage_button__primary` | Element 的状态/变体 |
+
+## 📝 Less 编写规范
+
+### 1. 使用嵌套保持 BEM 结构
+
+```less
+// ✅ 推荐：使用 LESS 嵌套，但保持 BEM 命名清晰
+.loginPage {
+  display: flex;
+  min-height: 100vh;
+  background: #f5f5f5;
+
+  // Element: loginPage_header
+  &_header {
+    padding: 16px;
+    background: #fff;
+
+    // Modifier: loginPage_header__sticky
+    &__sticky {
+      position: sticky;
+      top: 0;
+    }
+  }
+
+  // Element: loginPage_content
+  &_content {
+    flex: 1;
+    padding: 16px;
+  }
+
+  // Element: loginPage_button
+  &_button {
+    height: 44px;
+    border-radius: 8px;
+
+    // Modifier: loginPage_button__primary
+    &__primary {
+      background: #1677ff;
+      color: #fff;
+    }
+
+    // Modifier: loginPage_button__disabled
+    &__disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+  }
+}
+
+// Modifier: loginPage__fullscreen
+.loginPage__fullscreen {
+  height: 100vh;
+  overflow: hidden;
+}
+```
+
+### 2. 使用全局变量
+
+```less
+// 导入全局变量
+@import '@/styles/variables.less';
+
+.myPage {
+  // ✅ 使用全局变量
+  color: @primary-color;
+  font-size: @font-size-base;
+  padding: @spacing-base;
+  border-radius: @border-radius-base;
+
+  &_header {
+    background: @bg-color-light;
+    box-shadow: @box-shadow-base;
+  }
+
+  &_button {
+    height: @button-height-base;
+
+    &__primary {
+      background: @primary-color;
+
+      &:hover {
+        background: @primary-color-hover;
+      }
+    }
+  }
+}
+```
+
+### 3. 响应式设计
+
+```less
+.myPage {
+  padding: 16px;
+
+  // 小屏幕
+  @media (max-width: 375px) {
+    padding: 12px;
+  }
+
+  // 大屏幕
+  @media (min-width: 768px) {
+    max-width: 750px;
+    margin: 0 auto;
+  }
+
+  &_content {
+    font-size: 14px;
+
+    @media (max-width: 375px) {
+      font-size: 12px;
+    }
+  }
+}
+```
+
+## 🎯 CSS Modules
+
+### 1. 文件命名
+
+- 样式文件必须使用 `.module.less` 后缀
+- 与组件文件同名
+
+```
+Component/
+├── index.tsx
+└── index.module.less    ✅ 必须使用 .module.less
+```
+
+### 2. 在组件中使用
+
+```typescript
+import styles from './index.module.less'
+
+const MyPage: FC = () => {
+  return (
+    <div className={styles.myPage}>
+      <div className={styles.myPage_header}>
+        <h1 className={styles.myPage_title}>标题</h1>
+      </div>
+
+      {/* 使用多个类名 */}
+      <button
+        className={`${styles.myPage_button} ${styles.myPage_button__primary}`}
+      >
+        按钮
+      </button>
+
+      {/* 条件类名 */}
+      <div
+        className={`${styles.myPage_content} ${isLoading ? styles.myPage__loading : ''}`}
+      >
+        内容
+      </div>
+    </div>
+  )
+}
+```
+
+### 3. 使用 classnames 库
+
+```typescript
+import classNames from 'classnames'
+import styles from './index.module.less'
+
+const MyPage: FC = () => {
+  const [isActive, setIsActive] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+
+  return (
+    <div
+      className={classNames(
+        styles.myPage,
+        {
+          [styles.myPage__active]: isActive,
+          [styles.myPage__loading]: isLoading,
+        }
+      )}
+    >
+      <button
+        className={classNames(
+          styles.myPage_button,
+          styles.myPage_button__primary,
+          {
+            [styles.myPage_button__disabled]: isLoading,
+          }
+        )}
+      >
+        按钮
+      </button>
+    </div>
+  )
+}
+```
+
+## 📱 移动端适配（小程序环境）
+
+### ⚠️ 小程序样式单位说明
+
+小程序推荐使用 **rpx**（responsive pixel）作为样式单位，或使用 **px**。
+
+- **rpx**：响应式像素，以 750rpx 为屏幕宽度基准，自动适配不同屏幕
+- **px**：固定像素单位，也可使用
+- **不推荐使用 rem、em、vw、vh**：虽然支持，但不推荐
+
+### 1. 使用 rpx 单位（推荐）
+
+```css
+/* ✅ 推荐：使用 rpx */
+.container {
+  width: 750rpx; /* 等于屏幕宽度 */
+  padding: 20rpx;
+  font-size: 28rpx;
+  margin: 30rpx;
+}
+
+/* ✅ 也可使用 px */
+.container {
+  width: 375px;
+  padding: 20px;
+  font-size: 14px;
+}
+
+/* ❌ 不推荐：rem、em、vw、vh */
+.container {
+  width: 50rem; /* 不推荐 */
+  width: 50vw; /* 不推荐 */
+}
+```
+
+### 2. rpx 与 px 换算
+
+- **设计稿 375px**：1px = 2rpx
+- **设计稿 750px**：1px = 1rpx
+
+```css
+/* 375px 设计稿：设计稿 20px = 40rpx */
+.element {
+  width: 40rpx; /* 等同于设计稿 20px */
+}
+
+/* 750px 设计稿：设计稿 20px = 20rpx */
+.element {
+  width: 20rpx; /* 等同于设计稿 20px */
+}
+```
+
+```less
+.myPage {
+  // 开发时写 px
+  padding: 16px; // 自动转为 0.42667rem
+  font-size: 14px; // 自动转为 0.37333rem
+  margin-top: 20px; // 自动转为 0.53333rem
+
+  &_button {
+    height: 44px; // 自动转为 1.17333rem
+    width: 100px; // 自动转为 2.66667rem
+  }
+}
+
+// ✅ 不转换：`:root` 中的值
+:root {
+  --primary-color: #1677ff;
+  --font-size: 14px; // 这里的 px 不会转换
+}
+
+// ✅ 不转换：小于等于 1px 的值
+.myPage_border {
+  border: 1px solid #eee; // 1px 不会转换，保持边框清晰
+}
+```
+
+### 3. 小程序视口配置
+
+小程序不需要配置 viewport meta 标签，屏幕尺寸由小程序容器决定。
+
+### 4. 安全区域适配（iPhone X 等）
+
+```less
+.myPage {
+  padding-bottom: 20px;
+
+  // 支持安全区域
+  padding-bottom: constant(safe-area-inset-bottom); // iOS 11.0-11.2
+  padding-bottom: env(safe-area-inset-bottom); // iOS 11.2+
+}
+
+.myPage_footer {
+  position: fixed;
+  bottom: 0;
+  padding-bottom: 10px;
+
+  // 加上安全区域高度
+  padding-bottom: calc(10px + constant(safe-area-inset-bottom));
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+```
+
+## ⚠️ 小程序 CSS 限制
+
+### 不支持或有限制的 CSS 特性
+
+```css
+/* ❌ 不支持：cursor 属性 */
+.element {
+  cursor: pointer; /* 不支持 */
+}
+
+/* ❌ 不支持：user-select 属性 */
+.element {
+  user-select: none; /* 不支持 */
+}
+
+/* ⚠️ 部分支持：position: fixed */
+.fixed-element {
+  position: fixed; /* 在某些场景下可能不生效，需谨慎使用 */
+}
+
+/* ⚠️ 部分支持：:hover 伪类 */
+.element:hover { } /* 不支持，小程序没有 hover 状态 */
+
+/* ⚠️ 部分支持：::before, ::after */
+.element::before { } /* 部分支持，需谨慎使用 */
+
+/* ✅ 支持：box-shadow */
+.element {
+  box-shadow: 0 2px 8rpx rgba(0,0,0,0.1); /* 支持 */
+}
+
+/* ✅ 支持：border-radius */
+.element {
+  border-radius: 8rpx; /* 支持 */
+}
+```
+
+## 🎨 覆盖第三方组件样式
+
+### 1. 使用 :global()
+
+```less
+.myPage {
+  // ✅ 覆盖 antd-mobile 组件样式
+  :global(.adm-button) {
+    height: 48px;
+    border-radius: 8px;
+  }
+
+  :global(.adm-input) {
+    font-size: 16px;
+  }
+
+  // ✅ 限定作用域
+  &_form {
+    :global(.adm-form-item) {
+      margin-bottom: 16px;
+    }
+
+    :global(.adm-form-item-label) {
+      font-size: 14px;
+      font-weight: 500;
+    }
+  }
+}
+```
+
+### 2. 主题定制
+
+```less
+// src/styles/variables.less
+
+// antd-mobile 主题变量
+:root:root {
+  --adm-color-primary: #1677ff;
+  --adm-color-success: #00b578;
+  --adm-color-warning: #ff8f1f;
+  --adm-color-danger: #ff3141;
+
+  --adm-font-size-main: 14px;
+  --adm-border-radius: 8px;
+}
+```
+
+## 📏 样式最佳实践
+
+### 1. 保持简洁
+
+```less
+// ✅ 推荐：清晰的层级
+.myPage {
+  &_header {
+  }
+  &_content {
+  }
+  &_footer {
+  }
+}
+
+// ❌ 不推荐：过深的嵌套
+.myPage {
+  &_header {
+    &_top {
+      &_left {
+        &_icon {
+        } // 嵌套太深
+      }
+    }
+  }
+}
+```
+
+### 2. 避免重复
+
+```less
+// ✅ 推荐：使用 Less 变量和混合
+@button-height: 44px;
+@button-radius: 8px;
+
+.buttonMixin() {
+  height: @button-height;
+  border-radius: @button-radius;
+  font-size: 16px;
+}
+
+.myPage_button {
+  .buttonMixin();
+
+  &__primary {
+    background: #1677ff;
+  }
+
+  &__danger {
+    background: #ff3141;
+  }
+}
+
+// ❌ 不推荐：重复的样式
+.myPage_button {
+  height: 44px;
+  border-radius: 8px;
+  font-size: 16px;
+  background: #1677ff;
+}
+
+.myPage_dangerButton {
+  height: 44px; // 重复
+  border-radius: 8px; // 重复
+  font-size: 16px; // 重复
+  background: #ff3141;
+}
+```
+
+### 3. 使用语义化的命名
+
+```less
+// ✅ 推荐：语义化
+.productCard_price {
+}
+.productCard_discount {
+}
+.productCard_addToCart {
+}
+
+// ❌ 不推荐：不语义化
+.productCard_text1 {
+}
+.productCard_text2 {
+}
+.productCard_btn {
+}
+```
+
+## 🚫 常见错误
+
+### ❌ 错误示例
+
+```less
+// 错误 1: 使用 kebab-case
+.login-page {
+}
+.login-page-header {
+}
+
+// 错误 2: Element 使用双下划线
+.loginPage__header {
+} // 应该用单下划线
+
+// 错误 3: Modifier 使用单下划线
+.loginPage_loading {
+} // 应该用双下划线
+
+// 错误 4: 缺少 Block 前缀
+.header {
+}
+.content {
+}
+.button {
+}
+
+// 错误 5: 过深的嵌套
+.myPage {
+  .header {
+    .top {
+      .left {
+        .icon {
+        } // 太深
+      }
+    }
+  }
+}
+
+// 错误 6: 不使用 CSS Modules
+.myPage {
+} // 文件名应该是 .module.less
+
+// 错误 7: 硬编码值
+.myPage {
+  color: #1677ff; // 应该使用变量
+  padding: 16px;
+  font-size: 14px;
+}
+```
+
+### ✅ 正确示例
+
+```less
+// 正确 1: 使用小驼峰 BEM
+.loginPage {
+}
+.loginPage_header {
+}
+
+// 正确 2: Element 使用单下划线
+.loginPage_header {
+}
+
+// 正确 3: Modifier 使用双下划线
+.loginPage__loading {
+}
+
+// 正确 4: 包含 Block 前缀
+.loginPage_header {
+}
+.loginPage_content {
+}
+.loginPage_button {
+}
+
+// 正确 5: 合理的嵌套
+.myPage {
+  &_header {
+  }
+  &_content {
+  }
+  &_footer {
+  }
+}
+
+// 正确 6: 使用 CSS Modules
+// 文件名: index.module.less
+.myPage {
+}
+
+// 正确 7: 使用变量
+@import '@/styles/variables.less';
+
+.myPage {
+  color: @primary-color;
+  padding: @spacing-base;
+  font-size: @font-size-base;
+}
+```
+
+## 🎯 快速参考
+
+### BEM 命名速查
+
+```less
+// Block
+.myPage {
+}
+
+// Element（单下划线 _）
+.myPage_header {
+}
+.myPage_content {
+}
+.myPage_footer {
+}
+
+// Modifier（双下划线 __）
+.myPage__loading {
+}
+.myPage__active {
+}
+.myPage__disabled {
+}
+
+// Element + Modifier
+.myPage_button__primary {
+}
+.myPage_button__disabled {
+}
+```
+
+### 常用 Less 技巧
+
+```less
+// 变量
+@primary-color: #1677ff;
+@spacing-base: 16px;
+
+// 混合（Mixin）
+.flexCenter() {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// 使用
+.myPage {
+  .flexCenter();
+  color: @primary-color;
+  padding: @spacing-base;
+}
+
+// 嵌套
+.myPage {
+  &_header {
+  }
+
+  &:hover {
+  }
+
+  &__active {
+  }
+}
+```
+
+## 📚 相关文档
+
+- [页面开发规范](mdc:.cursor/rules/page-development.mdc)
+- [全局样式变量](mdc:src/styles/variables.css)
+- [详细页面规范文档](mdc:docs/PAGE_GUIDE.md)
+- [小程序特性和限制](mdc:.cursor/rules/miniprogram-constraints.mdc) ⚠️ **小程序开发者必读**
+- [weapp-tailwindcss 官方文档](https://weapp-tw.icebreaker.top/) - TailwindCSS 小程序适配工具
+- [Taro 官方文档](https://docs.taro.zone/)
+- [TailwindCSS 官方文档](https://tailwindcss.com/)

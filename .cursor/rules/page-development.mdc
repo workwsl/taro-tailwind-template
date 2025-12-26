@@ -1,0 +1,586 @@
+---
+globs: src/pages/**/*
+description: 页面开发规范 - 页面目录命名、必需文件结构、BEM 样式规范、路由配置
+---
+
+# 页面开发规范
+
+## 📁 页面目录结构
+
+### 目录命名规则
+
+**页面目录必须使用小驼峰命名（camelCase）**
+
+```
+src/pages/
+├── home/                    # ✅ 单个单词：小驼峰
+├── login/                   # ✅ 单个单词：小驼峰
+├── about/                   # ✅ 单个单词：小驼峰
+├── user/                    # ✅ 单个单词：小驼峰
+├── productDetail/           # ✅ 多单词：小驼峰
+├── orderList/               # ✅ 多单词：小驼峰
+└── userProfile/             # ✅ 多单词：小驼峰
+```
+
+### ❌ 错误的命名
+
+```
+src/pages/
+├── Home/                    # ❌ 不使用 PascalCase
+├── Login/                   # ❌ 不使用 PascalCase
+├── ProductDetail/           # ❌ 不使用 PascalCase
+├── product-detail/          # ❌ 不使用 kebab-case
+└── order_list/              # ❌ 不使用 snake_case
+```
+
+## 📄 必需文件结构（Taro 小程序）
+
+每个页面目录**至少**应包含以下文件：
+
+```
+pages/myPage/
+├── index.tsx          # 页面组件（必需）
+├── index.config.ts    # 页面配置（必需）
+└── index.css          # 页面局部样式（可选，配合 Tailwind 使用）
+```
+
+> 说明：如页面内有复杂 UI，可在 `pages/myPage/components/` 下拆分私有子组件，命名依旧遵循组件命名规范。
+
+### index.tsx - 页面组件（Taro + Tailwind + PageLayout）
+
+```typescript
+import { View, Text } from '@tarojs/components'
+import { useLoad } from '@tarojs/taro'
+import PageLayout from '@/components/layout/PageLayout'
+
+import './index.css'
+
+const MyPage = () => {
+  useLoad(() => {
+    // 页面加载时的业务逻辑
+  })
+
+  const handleClick = () => {
+    // 这里可以使用 Taro.navigateTo / Taro.switchTab 等做路由跳转
+  }
+
+  return (
+    <PageLayout pageName='MyPage' requireAuth={false} safeArea>
+      <View className='min-h-screen bg-slate-50 px-4 py-6'>
+        <View className='mb-4 rounded-xl bg-white p-4 shadow'>
+          <Text className='block text-lg font-semibold text-slate-900'>我的页面</Text>
+          <Text className='mt-1 block text-sm text-slate-500'>这里是页面内容区域</Text>
+        </View>
+
+        <View
+          className='mt-4 flex h-12 items-center justify-center rounded-lg bg-blue-500 text-white active:bg-blue-600'
+          onClick={handleClick}
+        >
+          <Text>按钮</Text>
+        </View>
+      </View>
+    </PageLayout>
+  )
+}
+
+export default MyPage
+```
+
+### index.config.ts - 页面配置
+
+```typescript
+export default definePageConfig({
+  navigationBarTitleText: '我的页面',
+})
+```
+
+### index.css - 页面样式（可选）
+
+> ⚠️ **注意**：优先使用 TailwindCSS 原子类，只有在必要时才创建 `index.css` 文件。  
+> 如果需要使用 Less/CSS，遵循 BEM 命名规范（详见样式规范部分）：
+
+```less
+// Block: myPage
+.myPage {
+  padding: 16px;
+  min-height: 100vh;
+  background-color: #f5f5f5;
+
+  // Element: myPage_card（使用单下划线 _）
+  &_card {
+    margin-bottom: 16px;
+    border-radius: 8px;
+  }
+
+  // Element: myPage_content
+  &_content {
+    font-size: 14px;
+    color: #333;
+  }
+
+  // Element: myPage_button
+  &_button {
+    margin-top: 16px;
+
+    // Modifier: myPage_button__primary（使用双下划线 __）
+    &__primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+  }
+}
+
+// Modifier: myPage__loading（使用双下划线 __）
+.myPage__loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+```
+
+## 🎨 BEM 样式命名规范
+
+### BEM 命名结构
+
+```
+Block_Element__Modifier
+```
+
+### 组成部分
+
+1. **Block（块）**：独立的组件，如 `loginPage`、`homePage`
+2. **Element（元素）**：Block 的组成部分，使用**单下划线 `_`** 连接
+3. **Modifier（修饰符）**：Block 或 Element 的变体，使用**双下划线 `__`** 连接
+
+### 命名规则详解
+
+#### Block 命名
+
+- 第一个单词小写，后续单词首字母大写（小驼峰）
+- 页面 Block 建议使用 `页面名 + Page` 格式
+
+```less
+// ✅ 正确
+.loginPage {
+}
+.homePage {
+}
+.userCard {
+}
+.productList {
+}
+
+// ❌ 错误
+.LoginPage {
+} // 不使用 PascalCase
+.login-page {
+} // 不使用 kebab-case
+.login_page {
+} // 不使用 snake_case
+```
+
+#### Element 命名
+
+- Block 名称 + **单下划线 `_`** + 元素名称（小驼峰）
+
+```less
+// ✅ 正确
+.loginPage_header {
+}
+.loginPage_submitButton {
+}
+.userCard_avatar {
+}
+.productList_item {
+}
+
+// ❌ 错误
+.loginPage-header {
+} // 使用 `-`
+.loginPage__header {
+} // 使用 `__`（这是 Modifier）
+.header {
+} // 缺少 Block 前缀
+```
+
+#### Modifier 命名
+
+- Block/Element 名称 + **双下划线 `__`** + 修饰符名称（小驼峰）
+
+```less
+// ✅ 正确：Block 的 Modifier
+.loginPage__loading {
+}
+.loginPage__disabled {
+}
+.userCard__active {
+}
+
+// ✅ 正确：Element 的 Modifier
+.loginPage_button__primary {
+}
+.loginPage_button__disabled {
+}
+.userCard_title__large {
+}
+
+// ❌ 错误
+.loginPage-loading {
+} // 使用 `-`
+.loginPage--loading {
+} // 使用 `--`（已禁止）
+.loginPage_loading {
+} // 使用单下划线（这是 Element）
+```
+
+### 命名对照表
+
+| 类型               | 连接符          | 示例                        | 说明                    |
+| ------------------ | --------------- | --------------------------- | ----------------------- |
+| Block              | 无              | `loginPage`                 | 独立的组件或页面        |
+| Element            | `_` (单下划线)  | `loginPage_header`          | Block 的组成部分        |
+| Modifier           | `__` (双下划线) | `loginPage__loading`        | Block 或 Element 的变体 |
+| Element + Modifier | `_` + `__`      | `loginPage_button__primary` | Element 的修饰符        |
+
+## 💡 完整页面示例
+
+### 登录页面示例
+
+```typescript
+// src/pages/login/index.tsx
+import { useState } from 'react'
+import { View, Text, Input, Button, Form } from '@tarojs/components'
+import { useLoad } from '@tarojs/taro'
+import Taro from '@tarojs/taro'
+import { UserAPI } from '@/services'
+import { useUserStore } from '@/store'
+import styles from './index.module.less'
+
+const Login = () => {
+  useLoad(() => {
+    // 页面加载时的逻辑
+  })
+
+  const { login } = useUserStore()
+  const [loading, setLoading] = useState(false)
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+
+  const handleSubmit = async () => {
+    setLoading(true)
+    try {
+      const res = await UserAPI.login({ username, password })
+      login(res.token, res.userInfo)
+      Taro.showToast({ title: '登录成功', icon: 'success' })
+      Taro.switchTab({ url: '/pages/index/index' }) // 或 navigateTo / redirectTo
+    } catch (error) {
+      Taro.showToast({ title: '登录失败', icon: 'error' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <View className={styles.loginPage}>
+      <View className={styles.loginPage_content}>
+        <View className={styles.loginPage_logoSection}>
+          <View className={styles.loginPage_logo}>🔐</View>
+          <Text className={styles.loginPage_title}>欢迎登录</Text>
+        </View>
+
+        <View className={styles.loginPage_form}>
+          <View className={styles.loginPage_formItem}>
+            <Text className={styles.loginPage_label}>用户名</Text>
+            <Input
+              className={styles.loginPage_input}
+              placeholder='请输入用户名'
+              value={username}
+              onInput={(e) => setUsername(e.detail.value)}
+            />
+          </View>
+
+          <View className={styles.loginPage_formItem}>
+            <Text className={styles.loginPage_label}>密码</Text>
+            <Input
+              className={styles.loginPage_input}
+              type='password'
+              placeholder='请输入密码'
+              value={password}
+              onInput={(e) => setPassword(e.detail.value)}
+            />
+          </View>
+
+          <Button
+            className={`${styles.loginPage_submitButton} ${loading ? styles.loginPage_submitButton__loading : ''}`}
+            onClick={handleSubmit}
+            loading={loading}
+          >
+            登录
+          </Button>
+        </View>
+      </View>
+    </View>
+  )
+}
+
+export default Login
+```
+
+```less
+// src/pages/login/index.module.less
+
+// Block: loginPage
+.loginPage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+
+  // Element: loginPage_content
+  &_content {
+    width: 100%;
+    max-width: 400px;
+    padding: 32px;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  }
+
+  // Element: loginPage_logoSection
+  &_logoSection {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  // Element: loginPage_logo
+  &_logo {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 16px;
+    font-size: 40px;
+    line-height: 80px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 50%;
+    box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4);
+  }
+
+  // Element: loginPage_title
+  &_title {
+    font-size: 24px;
+    font-weight: 600;
+    color: #333;
+  }
+
+  // Element: loginPage_form
+  &_form {
+    margin-top: 24px;
+  }
+
+  // Element: loginPage_submitButton
+  &_submitButton {
+    height: 48px;
+    margin-top: 24px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 500;
+
+    // Modifier: loginPage_submitButton__loading
+    &__loading {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+}
+
+// Modifier: loginPage__disabled
+.loginPage__disabled {
+  pointer-events: none;
+  opacity: 0.5;
+}
+```
+
+## 🛣️ 页面注册（Taro 小程序路由）
+
+Taro 小程序的“路由”由 `app.config.ts` 和各页面的 `index.config.ts` 控制，而不是 React Router。
+
+### 1. 在 `app.config.ts` 中注册页面
+
+```typescript
+export default defineAppConfig({
+  pages: [
+    'pages/index/index',
+    // 在这里按需新增页面路径，例如：
+    // 'pages/home/index',
+    // 'pages/userProfile/index',
+  ],
+  window: {
+    navigationBarTitleText: 'Taro Tailwind Template',
+    navigationBarBackgroundColor: '#ffffff',
+    navigationBarTextStyle: 'black',
+    backgroundTextStyle: 'light',
+  },
+  // 如有 tabBar，可在这里配置
+})
+```
+
+> 约定：`pages` 数组中的路径与目录结构严格对应，例如 `pages/home/index` → `src/pages/home/index.tsx`。
+
+### 2. 在页面 `index.config.ts` 中配置页面级属性
+
+```typescript
+export default definePageConfig({
+  navigationBarTitleText: '首页',
+  // 可按需配置下拉刷新、页面背景色等
+  enablePullDownRefresh: false,
+})
+```
+
+## 📝 创建新页面检查清单
+
+- [ ] 目录名使用小驼峰命名（camelCase）
+- [ ] 包含 `index.tsx` 文件
+- [ ] 优先使用 TailwindCSS，必要时才创建 `index.css` / `index.module.less` 样式文件
+- [ ] 创建 `components/` 目录（如有页面私有子组件）
+- [ ] 样式遵循 BEM 命名规范
+  - [ ] Block 使用小驼峰
+  - [ ] Element 使用单下划线 `_`
+  - [ ] Modifier 使用双下划线 `__`
+- [ ] 在 `app.config.ts` 的 `pages` 中注册页面路径
+- [ ] 组件名使用 PascalCase（如 `ProductDetail`）
+- [ ] 使用 `withPageWrapper` 包裹导出页面组件：
+  - [ ] `pageName` 与页面名一致
+  - [ ] 如需登录才能访问，将 `requireAuth` 设为 `true`
+  - [ ] 特殊全屏页才关闭 `safeArea`
+
+## 🎯 最佳实践
+
+### 1. 组件放置原则
+
+```
+// ✅ 页面私有组件：放在 pages/xxx/components/ 下
+src/pages/home/components/Banner/
+
+// ✅ 全局公共组件：放在 src/components/ 下
+src/components/Common/Loading/
+src/components/Business/UserCard/
+
+// ✅ 判断标准：如果多个页面使用，提升到 src/components/
+```
+
+### 2. 页面组件职责
+
+- ✅ 组织页面结构
+- ✅ 协调子组件
+- ✅ 处理页面级状态
+- ✅ 调用 API 获取数据
+- ✅ 使用 Taro API 处理路由跳转（`Taro.navigateTo` 等）
+
+### 3. 保持组件简洁
+
+- 单个页面组件不超过 300 行
+- 复杂逻辑提取到自定义 Hooks
+- 复杂 UI 提取为子组件
+
+### 4. 样式组织
+
+```less
+// ✅ 推荐：使用 LESS 嵌套，但保持 BEM 命名
+.myPage {
+  // Block 样式
+
+  &_header {
+    // Element 样式
+
+    &__large {
+      // Modifier 样式
+    }
+  }
+
+  &_content {
+    // Element 样式
+  }
+}
+
+// ✅ 使用全局变量
+@import '@/styles/variables.less';
+
+.myPage {
+  color: @primary-color;
+  padding: @spacing-base;
+}
+```
+
+## 🚫 常见错误
+
+### ❌ 错误示例
+
+```
+// 错误 1: 页面目录使用 PascalCase
+src/pages/Home/
+src/pages/ProductDetail/
+
+// 错误 2: 样式使用 kebab-case
+.login-page { }
+.login-page-header { }
+
+// 错误 3: Element 使用双下划线
+.loginPage__header { }  // 应该用单下划线
+
+// 错误 4: Modifier 使用单下划线
+.loginPage_loading { }  // 应该用双下划线
+
+// 错误 5: 缺少 Block 前缀
+.header { }
+.content { }
+
+// 错误 6: 缺少必需文件
+pages/myPage/
+├── index.tsx           # 只有组件文件
+└── (缺少 index.module.less 和 components/ 目录)
+```
+
+### ✅ 正确示例
+
+```
+// 正确 1: 页面目录使用小驼峰
+src/pages/home/
+src/pages/productDetail/
+
+// 正确 2: 样式使用 BEM 小驼峰
+.loginPage { }
+.loginPage_header { }
+
+// 正确 3: Element 使用单下划线
+.loginPage_header { }
+
+// 正确 4: Modifier 使用双下划线
+.loginPage__loading { }
+
+// 正确 5: 包含 Block 前缀
+.loginPage_header { }
+.loginPage_content { }
+
+// 正确 6: 完整的文件结构
+pages/myPage/
+├── index.tsx
+├── index.module.less
+└── components/
+```
+
+## 🎯 快速记忆口诀
+
+- **页面目录**：小驼峰 camelCase
+- **Block**：独立存在，无连接符
+- **Element**：单下划线 `_`，是 Block 的一部分
+- **Modifier**：双下划线 `__`，表示变体或状态
+- **禁止**：不使用 `--`，统一使用 `__`
+
+## 📚 相关文档
+
+- [页面开发规范详细文档](mdc:docs/PAGE_GUIDE.md)
+- [快速开始指南](mdc:docs/QUICK_START.md)
+- [样式规范](mdc:.cursor/rules/style-guidelines.mdc)
+- [React 开发规范](mdc:.cursor/rules/react-development.mdc)
+- [小程序特性和限制](mdc:.cursor/rules/miniprogram-constraints.mdc) ⚠️ **小程序开发者必读**
+- [Taro 官方文档](https://docs.taro.zone/)

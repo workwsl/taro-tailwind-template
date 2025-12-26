@@ -1,0 +1,603 @@
+---
+globs: src/store/**/*
+description: 状态管理规范 - Zustand 使用指南、Store 创建规范、选择器 Hooks、持久化配置
+---
+
+# 状态管理规范（Zustand）
+
+## 📚 Zustand 概述
+
+项目使用 [Zustand](https://github.com/pmndrs/zustand) 作为全局状态管理工具。
+
+### 为什么选择 Zustand？
+
+- ✅ **简单易用**：API 简洁，学习成本低
+- ✅ **性能优秀**：基于 React Hooks，支持细粒度订阅
+- ✅ **TypeScript 友好**：完整的类型支持
+- ✅ **无样板代码**：不需要 actions、reducers 等概念
+- ✅ **中间件支持**：支持 persist、devtools 等中间件
+- ✅ **体积小**：仅 1.2KB (gzipped)
+
+## 📁 目录结构（结合当前项目）
+
+当前模板内的 Zustand 只在一个全局 Store 中使用，结构如下：
+
+```
+src/store/
+└── index.ts            # 全局 Store 定义（示例：userToken 管理）
+```
+
+后续如果业务复杂，可以在此基础上按模块拆分为多个 Store 文件，但不是强制要求。
+
+## 🏗️ 创建 Store（基于当前 `index.ts`）
+
+当前项目中的全局 Store 示例位于 [src/store/index.ts](mdc:src/store/index.ts)：
+
+```typescript
+import { create } from 'zustand'
+
+interface GlobalState {
+  userToken: string | null
+  setUserToken: (token: string | null) => void
+}
+
+export const useGlobalStore = create<GlobalState>(set => ({
+  userToken: null,
+  setUserToken: userToken => set({ userToken }),
+}))
+```
+
+> 建议：保持 Store 接口简单清晰，针对具体业务再逐步增加字段与方法。
+
+## 💡 使用 Store
+
+### 1. 基础用法
+
+```typescript
+import { useUserStore } from '@/store'
+
+function MyComponent() {
+  // 获取整个 store
+  const { token, userInfo, login, logout } = useUserStore()
+
+  // 登录
+  const handleLogin = async () => {
+    const res = await UserAPI.login({ username, password })
+    login(res.token, res.userInfo)
+  }
+
+  // 登出
+  const handleLogout = () => {
+    logout()
+  }
+
+  return (
+    <div>
+      <p>Token: {token}</p>
+      <p>用户名: {userInfo?.username}</p>
+      <button onClick={handleLogin}>登录</button>
+      <button onClick={handleLogout}>登出</button>
+    </div>
+  )
+}
+```
+
+### 2. 使用选择器 Hooks（性能优化）
+
+```typescript
+import { useIsLogin, useUserInfo } from '@/store'
+
+function UserProfile() {
+  // ✅ 推荐：只订阅 isLogin 状态，其他状态变化不会触发重新渲染
+  const isLogin = useIsLogin()
+
+  // ✅ 推荐：只订阅 userInfo 状态
+  const userInfo = useUserInfo()
+
+  if (!isLogin) {
+    return <div>请先登录</div>
+  }
+
+  return <div>欢迎, {userInfo?.username}</div>
+}
+```
+
+### 3. 自定义选择器
+
+```typescript
+import { useUserStore } from '@/store'
+
+function MyComponent() {
+  // ✅ 自定义选择器，只订阅需要的数据
+  const username = useUserStore(state => state.userInfo?.username)
+  const hasAvatar = useUserStore(state => !!state.userInfo?.avatar)
+
+  return (
+    <div>
+      <p>{username}</p>
+      <p>{hasAvatar ? '有头像' : '无头像'}</p>
+    </div>
+  )
+}
+```
+
+### 4. 在非组件中使用
+
+```typescript
+import { useUserStore } from '@/store'
+
+// 在 API 拦截器中获取 token
+const token = useUserStore.getState().token
+
+// 在非组件中调用 action
+useUserStore.getState().logout()
+
+// 订阅状态变化
+const unsubscribe = useUserStore.subscribe(
+  state => state.token,
+  token => {
+    console.log('Token changed:', token)
+  }
+)
+
+// 取消订阅
+unsubscribe()
+```
+
+## 🎨 最佳实践
+
+### 1. 状态设计原则
+
+```typescript
+// ✅ 推荐：将全局共享的状态放入 store
+const { userInfo, isLogin } = useUserStore()
+const { theme, locale } = useAppStore()
+
+// ❌ 不推荐：将组件局部状态放入 store
+// 表单输入、弹窗显示等局部状态应该用 useState
+const [formData, setFormData] = useState({})
+const [modalVisible, setModalVisible] = useState(false)
+```
+
+### 2. 选择器使用
+
+```typescript
+// ✅ 推荐：使用选择器 Hooks 进行细粒度订阅
+const isLogin = useIsLogin() // 只订阅 isLogin
+
+// ✅ 推荐：自定义选择器
+const username = useUserStore(state => state.userInfo?.username)
+
+// ❌ 不推荐：订阅整个 store
+const { isLogin } = useUserStore() // 任何状态变化都会重新渲染
+```
+
+### 3. Action 命名
+
+```typescript
+// ✅ 推荐：使用语义化的 action 名称
+login(token, userInfo)    // 清晰表达意图
+logout()
+updateUserInfo(data)
+
+// ❌ 不推荐：使用通用的 set 方法
+setState({ ... })         // 不够语义化
+```
+
+### 4. 类型安全
+
+```typescript
+// ✅ 推荐：定义完整的类型
+interface UserState {
+  token: string | null
+  userInfo: UserInfo | null
+  isLogin: boolean
+  login: (token: string, userInfo: UserInfo) => void
+  logout: () => void
+}
+
+// ❌ 不推荐：使用 any 或不定义类型
+interface UserState {
+  token: any
+  userInfo: any
+  login: (data: any) => void
+}
+```
+
+### 5. 持久化配置
+
+```typescript
+// ✅ 推荐：只持久化需要的字段
+persist(
+  (set, get) => ({ /* state and actions */ }),
+  {
+    name: 'user-storage',
+    partialize: state => ({
+      token: state.token,
+      userInfo: state.userInfo,
+      // 不持久化 loading 等临时状态
+    }),
+  }
+)
+
+// ❌ 不推荐：持久化所有状态（包括临时状态）
+persist(
+  (set, get) => ({ /* state and actions */ }),
+  {
+    name: 'user-storage',
+    // 没有 partialize，所有状态都会持久化
+  }
+)
+```
+
+## 🚀 创建新 Store 步骤
+
+### 步骤 1: 创建 Store 文件
+
+在 `src/store/modules/` 下创建新文件，如 `cartStore.ts`：
+
+```typescript
+import { create } from 'zustand'
+
+interface CartItem {
+  id: number
+  name: string
+  price: number
+  quantity: number
+}
+
+interface CartState {
+  items: CartItem[]
+  total: number
+
+  addItem: (item: CartItem) => void
+  removeItem: (id: number) => void
+  updateQuantity: (id: number, quantity: number) => void
+  clearCart: () => void
+  getTotal: () => number
+}
+
+export const useCartStore = create<CartState>()((set, get) => ({
+  items: [],
+  total: 0,
+
+  addItem: item => {
+    set(state => {
+      const existingItem = state.items.find(i => i.id === item.id)
+
+      if (existingItem) {
+        // 如果商品已存在，增加数量
+        return {
+          items: state.items.map(i =>
+            i.id === item.id
+              ? { ...i, quantity: i.quantity + 1 }
+              : i
+          ),
+        }
+      } else {
+        // 否则添加新商品
+        return {
+          items: [...state.items, { ...item, quantity: 1 }],
+        }
+      }
+    })
+
+    // 更新总价
+    get().getTotal()
+  },
+
+  removeItem: id => {
+    set(state => ({
+      items: state.items.filter(item => item.id !== id),
+    }))
+    get().getTotal()
+  },
+
+  updateQuantity: (id, quantity) => {
+    set(state => ({
+      items: state.items.map(item =>
+        item.id === id ? { ...item, quantity } : item
+      ),
+    }))
+    get().getTotal()
+  },
+
+  clearCart: () => {
+    set({ items: [], total: 0 })
+  },
+
+  getTotal: () => {
+    const total = get().items.reduce(
+      (sum, item) => sum + item.price * item.quantity,
+      0
+    )
+    set({ total })
+    return total
+  },
+}))
+
+// 导出选择器
+export const useCartItems = () => useCartStore(state => state.items)
+export const useCartTotal = () => useCartStore(state => state.total)
+export const useCartItemCount = () =>
+  useCartStore(state => state.items.reduce((sum, item) => sum + item.quantity, 0))
+```
+
+### 步骤 2: 导出 Store
+
+在 `src/store/index.ts` 中导出：
+
+```typescript
+export * from './modules/userStore'
+export * from './modules/appStore'
+export * from './modules/cartStore'  // 新增
+```
+
+### 步骤 3: 在组件中使用
+
+```typescript
+import { useCartStore, useCartItems, useCartTotal } from '@/store'
+
+function Cart() {
+  const items = useCartItems()
+  const total = useCartTotal()
+  const { addItem, removeItem, updateQuantity, clearCart } = useCartStore()
+
+  return (
+    <div>
+      <h2>购物车 ({items.length} 件商品)</h2>
+
+      {items.map(item => (
+        <div key={item.id}>
+          <span>{item.name}</span>
+          <span>¥{item.price}</span>
+          <input
+            type="number"
+            value={item.quantity}
+            onChange={e => updateQuantity(item.id, Number(e.target.value))}
+          />
+          <button onClick={() => removeItem(item.id)}>删除</button>
+        </div>
+      ))}
+
+      <div>总价：¥{total}</div>
+      <button onClick={clearCart}>清空购物车</button>
+    </div>
+  )
+}
+```
+
+## 🔌 中间件
+
+### 1. Persist - 持久化
+
+```typescript
+import { persist, createJSONStorage } from 'zustand/middleware'
+
+export const useUserStore = create<UserState>()(
+  persist(
+    (set, get) => ({ /* state */ }),
+    {
+      name: 'user-storage',           // localStorage key
+      storage: createJSONStorage(() => localStorage),
+
+      // 只持久化部分字段
+      partialize: state => ({
+        token: state.token,
+        userInfo: state.userInfo,
+      }),
+
+      // 版本控制和迁移
+      version: 1,
+      migrate: (persistedState, version) => {
+        if (version === 0) {
+          // 迁移旧版本数据
+          return {
+            ...persistedState,
+            newField: 'default value',
+          }
+        }
+        return persistedState
+      },
+    }
+  )
+)
+```
+
+### 2. DevTools - 开发工具
+
+```typescript
+import { devtools } from 'zustand/middleware'
+
+export const useUserStore = create<UserState>()(
+  devtools(
+    (set, get) => ({ /* state */ }),
+    { name: 'UserStore' }  // 在 Redux DevTools 中显示的名称
+  )
+)
+```
+
+### 3. 组合多个中间件
+
+```typescript
+import { create } from 'zustand'
+import { devtools, persist } from 'zustand/middleware'
+
+export const useUserStore = create<UserState>()(
+  devtools(
+    persist(
+      (set, get) => ({ /* state */ }),
+      { name: 'user-storage' }
+    ),
+    { name: 'UserStore' }
+  )
+)
+```
+
+## 🔄 与系统集成
+
+### 1. 路由守卫集成
+
+```typescript
+// src/router/AuthGuard.tsx
+import { FC, ReactNode } from 'react'
+import { Navigate } from 'react-router-dom'
+import { useIsLogin } from '@/store'
+
+interface AuthGuardProps {
+  children: ReactNode
+}
+
+const AuthGuard: FC<AuthGuardProps> = ({ children }) => {
+  const isLogin = useIsLogin()
+
+  if (!isLogin) {
+    return <Navigate to="/login" replace />
+  }
+
+  return <>{children}</>
+}
+
+export default AuthGuard
+```
+
+### 2. API 拦截器集成
+
+```typescript
+// src/utils/request.ts
+import { useUserStore } from '@/store'
+
+// 请求拦截器
+http.interceptors.request.use(config => {
+  const token = useUserStore.getState().token
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+// 响应拦截器
+http.interceptors.response.use(
+  response => response,
+  error => {
+    if (error.response?.status === 401) {
+      // token 过期，自动登出
+      useUserStore.getState().logout()
+      Toast.show({ content: '登录已过期，请重新登录' })
+    }
+    return Promise.reject(error)
+  }
+)
+```
+
+## 🐛 常见问题
+
+### Q: 如何在组件外使用 store?
+
+```typescript
+// ✅ 使用 getState()
+const token = useUserStore.getState().token
+useUserStore.getState().logout()
+```
+
+### Q: 如何订阅多个 store?
+
+```typescript
+// ✅ 直接使用多个 hooks
+const { userInfo } = useUserStore()
+const { theme } = useAppStore()
+const { items } = useCartStore()
+```
+
+### Q: 状态更新后组件不重新渲染?
+
+```typescript
+// ❌ 可能不会触发更新（引用比较）
+const user = useUserStore(state => state.userInfo)
+
+// ✅ 正确的用法
+const { userInfo } = useUserStore()
+
+// ✅ 或使用导出的选择器
+const userInfo = useUserInfo()
+```
+
+### Q: 如何重置 store 到初始状态?
+
+```typescript
+// ✅ 创建一个 reset action
+export const useUserStore = create<UserState>()((set) => ({
+  // ... states
+
+  reset: () => {
+    set({
+      token: null,
+      userInfo: null,
+      isLogin: false,
+    })
+  },
+}))
+```
+
+## 📊 与其他状态管理库对比
+
+### Zustand vs Redux
+
+| 特性 | Zustand | Redux |
+|------|---------|-------|
+| 包大小 | 1.2KB | ~15KB |
+| 样板代码 | 极少 | 较多 |
+| 学习曲线 | 低 | 高 |
+| TypeScript | 原生支持 | 需要额外配置 |
+| DevTools | 支持 | 支持 |
+| 中间件 | 简单 | 复杂 |
+
+### Zustand vs Context API
+
+| 特性 | Zustand | Context |
+|------|---------|---------|
+| 性能 | 优秀 | 一般 |
+| 重渲染 | 细粒度控制 | 容易过度渲染 |
+| 使用复杂度 | 简单 | 中等 |
+| 持久化 | 内置中间件 | 需自行实现 |
+
+## 🚫 常见错误
+
+```typescript
+// ❌ 错误 1: 直接修改状态
+const { items } = useCartStore()
+items.push(newItem)  // 错误！
+
+// ✅ 正确：使用 action
+const { addItem } = useCartStore()
+addItem(newItem)
+
+// ❌ 错误 2: 在 set 外部使用 get
+const total = get().total  // 错误！只能在 create 函数内使用
+
+// ✅ 正确：在 action 内使用 get
+addItem: item => {
+  const currentTotal = get().total  // 正确
+  // ...
+}
+
+// ❌ 错误 3: 异步 action 中不正确的状态更新
+addItem: async item => {
+  const res = await api.addItem(item)
+  set({ items: get().items.concat(res) })  // 可能获取到旧状态
+}
+
+// ✅ 正确：使用函数式更新
+addItem: async item => {
+  const res = await api.addItem(item)
+  set(state => ({ items: [...state.items, res] }))
+}
+```
+
+## 📚 相关文档
+
+- [Zustand 官方文档](https://docs.pmnd.rs/zustand/getting-started/introduction)
+- [Zustand GitHub](https://github.com/pmndrs/zustand)
+- [项目状态管理指南](mdc:docs/ZUSTAND_GUIDE.md)
+- [用户 Store 示例](mdc:src/store/modules/userStore.ts)
+- [应用 Store 示例](mdc:src/store/modules/appStore.ts)

@@ -1,0 +1,160 @@
+alwaysApply: true
+description: Taro + React + TypeScript + TailwindCSS 小程序模板项目概览 - 技术栈、目录结构和开发规范
+---
+
+# Taro Tailwind Template 项目概览
+
+这是一个基于 **Taro + React + TypeScript + TailwindCSS** 的微信小程序项目
+
+## 🎯 核心技术栈
+
+- **Taro 4.x**：多端统一开发框架，使用 React 语法输出微信小程序
+- **React 18.x**：使用函数组件与 Hooks 编写 UI 逻辑（不直接操作 DOM）
+- **TypeScript 5.x**：严格的类型检查，提高代码质量
+- **TailwindCSS 4.x**：原子化工具类样式，主导大部分 UI 样式（直接写在 `className` / `class` 上）
+- **Zustand**：轻量级全局状态管理（当前示例在 `src/store/index.ts` 中）
+- **Taro.request 封装**：基于 `Taro.request` 的通用请求工具（见 `src/services/request.ts`）
+- **weapp-tailwindcss**：TailwindCSS 小程序适配工具，自动将 Tailwind 类名转换为小程序兼容的样式，支持 rem → rpx 自动转换
+
+### Icon 方案（Iconify + lucide）
+
+- **Iconify 图标体系**：通过 `@egoist/tailwindcss-icons` 插件集成 Iconify 图标集合
+- **默认图标集：lucide**（`lucide`）：
+  - 新开发组件/页面 **默认优先使用 lucide 图标集合**
+  - 图标类名统一使用 `i-lucide-图标名` 形式（例如：`i-lucide-search`、`i-lucide-user`）
+- 如需补充其他集合（例如 `mdi`），可在 `tailwind.config.js` 中通过 `getIconCollections([...])` 开启，但文档与示例统一以 **lucide** 为默认推荐
+
+## 📁 项目目录结构（以小程序为中心）
+
+```
+src/
+├── app.ts                  # Taro 应用入口（根组件，使用 React 写法）
+├── app.config.ts           # 小程序全局配置（页面路由、窗口配置、tabBar 等）
+├── app.css                 # 全局样式（配合 Tailwind 做少量补充）
+│
+├── pages/                  # 小程序页面（目录名使用小驼峰）
+│   └── index/
+│       ├── index.tsx       # 页面组件（使用 @tarojs/components + Hooks）
+│       ├── index.config.ts # 页面配置（navigationBarTitleText 等）
+│       └── index.css       # 页面局部样式（可与 Tailwind 配合使用）
+│
+├── components/             # 公共 React 组件（按需划分 common/layout 等）
+│   ├── [ComponentName]/  # 组件目录
+│       ├── index.tsx       # 组件文件（使用 @tarojs/components + Hooks）
+│       └── index.css       # 组件局部样式（可与 Tailwind 配合使用）
+│
+├── hooks/                  # 自定义 Hooks（与 Taro / 业务相关）
+│
+├── services/               # API 请求封装与业务接口
+│   └── request.ts          # 基于 `Taro.request` 的通用请求工具
+│
+├── store/                  # 全局状态（Zustand）
+│   └── index.ts            # 示例全局 store（如 token 管理）
+│
+├── styles/                 # 全局样式与 CSS 变量
+│   └── variables.css       # Tailwind 之外的全局 CSS 变量
+│
+├── utils/                  # 工具函数入口
+│   └── index.ts            # 按需扩展通用工具
+│
+└── index.html              # H5 构建入口（Taro H5 端使用）
+```
+
+> 根目录下还包含 `config/`（Taro 环境配置）、`project.config.json`（微信小程序配置）、`postcss.config.mjs`（Tailwind / weapp-tailwindcss 配置）等文件，一般无需在日常业务开发中频繁修改。
+
+## 🔑 关键约定
+
+### 1. 路径别名
+
+使用 `@` 别名指向 `src` 目录，避免相对路径：
+
+```typescript
+import { UserAPI } from '@/services'
+import { useUserStore } from '@/store'
+import { formatPhone } from '@/utils'
+```
+
+### 2. 命名规范
+
+- **组件文件**: PascalCase（例如：`UserCard.tsx`）
+- **工具文件**: camelCase（例如：`useRequest.ts`）
+- **页面目录**: camelCase（例如：`home/`、`productDetail/`）
+- **组件目录**: PascalCase（例如：`Common/`、`Business/`）
+- **常量**: UPPER_SNAKE_CASE（例如：`API_BASE_URL`）
+
+### 3. 样式规范
+
+- 使用 CSS Modules（文件名：`*.module.less`）
+- 遵循 BEM 命名规范：
+  - Block: `loginPage`
+  - Element: `loginPage_header`（使用单下划线 `_`）
+  - Modifier: `loginPage__loading`（使用双下划线 `__`）
+
+### 4. API 接口规范
+
+- 按业务模块划分目录（例如：`services/user/`、`services/product/`）
+- 每个模块包含 `index.ts`（API 方法）和 `types.ts`（类型定义）
+- **类型命名必须使用模块前缀**（例如：`UserInfo`、`UserLoginParams`、`ProductInfo`）
+- 在 `services/index.ts` 中统一导出
+
+### 5. 状态管理
+
+- 使用 Zustand 管理全局状态
+- 按功能模块划分 Store（例如：`userStore`、`appStore`）
+- 只存储真正需要全局共享的状态
+- 支持数据持久化到 localStorage
+
+### 6. Hooks 使用
+
+- 优先使用 ahooks 提供的 Hooks（已有 70+ 个）
+- 自定义 Hooks 必须以 `use` 开头
+- 常用 Hooks：`useRequest`、`useDebounce`、`useLocalStorageState`
+
+### 7. 移动端适配
+
+- 设计稿基准：375px
+
+## 📖 参考文档
+
+### Cursor Rules（开发规范）
+
+规则文件位于 [.cursor/rules](mdc:.cursor/rules) 目录，包含详细的开发规范：
+
+- [小程序特性和限制](mdc:.cursor/rules/miniprogram-constraints.mdc) ⚠️ **小程序开发者必读**
+- [React 开发规范](mdc:.cursor/rules/react-development.mdc) - 组件结构、Hooks 使用、Props 设计
+- [页面开发规范](mdc:.cursor/rules/page-development.mdc) - 页面目录命名、BEM 样式规范、路由配置
+- [API 开发规范](mdc:.cursor/rules/api-development.mdc) - Services 目录结构、类型命名规范
+- [样式编写规范](mdc:.cursor/rules/style-guidelines.mdc) - Tailwind 优先、BEM 命名、小程序适配
+- [工具函数规范](mdc:.cursor/rules/utils-guidelines.mdc) - 请求封装、存储工具、格式化工具
+- [状态管理规范](mdc:.cursor/rules/state-management.mdc) - Zustand 使用指南、Store 创建规范
+- [代码规范](mdc:.cursor/rules/code-standards.mdc) - 命名规范、导入顺序、TypeScript 规范
+
+### 详细文档
+
+项目完整文档位于 [docs](mdc:docs) 目录：
+
+- [快速开始指南](mdc:docs/QUICK_START.md) - 5 分钟上手
+- [项目结构指南](mdc:docs/PROJECT_GUIDE.md) - 详细的目录说明
+- [React 开发规范](mdc:docs/REACT_GUIDE.md) - 组件开发规范
+- [API 开发规范](mdc:docs/API_GUIDE.md) - Services 模块规范
+- [页面开发规范](mdc:docs/PAGE_GUIDE.md) - 页面和样式规范
+- [状态管理指南](mdc:docs/ZUSTAND_GUIDE.md) - Zustand 使用指南
+- [代码格式化配置](mdc:docs/FORMAT_CONFIG.md) - Prettier 和 ESLint
+
+## 🔧 开发流程
+
+1. **创建新页面**：在 `src/pages/` 下创建目录（小驼峰命名）
+2. **创建 API**：在 `src/services/` 下创建模块目录和文件
+3. **使用状态管理**：在 `src/store/modules/` 下创建 Store
+4. **编写样式**：使用 TailwindCSS 和 BEM 命名规范
+
+## 🎨 代码风格
+
+- **不使用分号**（semi: false）
+- **使用单引号**（singleQuote: true）
+- **每行最大 100 字符**（printWidth: 100）
+- **缩进 2 个空格**（tabWidth: 2）
+- **ES5 兼容的尾随逗号**（trailingComma: 'es5'）
+- **箭头函数单参数不加括号**（arrowParens: 'avoid'）
+
+配置文件：[.prettierrc](mdc:.prettierrc)、[eslint.config.js](mdc:eslint.config.js)

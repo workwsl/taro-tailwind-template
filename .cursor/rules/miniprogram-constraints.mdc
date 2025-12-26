@@ -1,0 +1,587 @@
+---
+globs: src/**/*
+description: 小程序特性和限制规范 - Taro 小程序开发注意事项、生命周期、路由、存储、网络请求等
+---
+
+# 小程序特性和限制规范
+
+本文档说明在 Taro 小程序开发中需要注意的特性和限制，帮助开发者避免常见问题。
+
+## 🎯 核心差异概览
+
+| 特性 | 普通 Web 开发 | Taro 小程序开发 |
+|------|--------------|----------------|
+| **组件库** | HTML 标签 (`<div>`, `<span>`) | `@tarojs/components` (`<View>`, `<Text>`) |
+| **路由** | React Router (`useNavigate`) | Taro API (`Taro.navigateTo`) |
+| **生命周期** | `useEffect` | `useLoad`, `useReady`, `useShow` |
+| **存储** | `localStorage` | `Taro.getStorage` / `Taro.setStorage` |
+| **网络请求** | `fetch` / `axios` | `Taro.request` (需配置域名白名单) |
+| **样式单位** | px, rem, em | rpx (推荐) 或 px |
+
+## 📱 组件使用规范
+
+### ✅ 使用 Taro 组件，不使用 HTML 标签
+
+```typescript
+// ✅ 正确：使用 Taro 组件
+import { View, Text, Button, Input, Image } from '@tarojs/components'
+
+const MyComponent = () => {
+  return (
+    <View className='container'>
+      <Text className='title'>标题</Text>
+      <Image src='https://example.com/image.jpg' />
+      <Input placeholder='请输入内容' />
+      <Button onClick={handleClick}>按钮</Button>
+    </View>
+  )
+}
+
+// ❌ 错误：使用 HTML 标签
+const MyComponent = () => {
+  return (
+    <div className='container'>
+      <h1 className='title'>标题</h1>
+      <img src='https://example.com/image.jpg' />
+      <input placeholder='请输入内容' />
+      <button onClick={handleClick}>按钮</button>
+    </div>
+  )
+}
+```
+
+### 常用 Taro 组件对照表
+
+| HTML 标签 | Taro 组件 | 说明 |
+|----------|----------|------|
+| `<div>` | `<View>` | 容器组件 |
+| `<span>` | `<Text>` | 文本组件（可嵌套） |
+| `<img>` | `<Image>` | 图片组件（必须设置宽高） |
+| `<input>` | `<Input>` | 输入框组件 |
+| `<button>` | `<View>` | 按钮组件 |
+| `<textarea>` | `<Textarea>` | 多行文本输入 |
+| `<label>` | `<Label>` | 标签组件 |
+| `<form>` | `<Form>` | 表单组件 |
+| `<video>` | `<Video>` | 视频组件 |
+| `<scroll-view>` | `<ScrollView>` | 滚动视图（小程序特有） |
+
+### Image 组件注意事项
+
+```typescript
+// ✅ 正确：必须设置宽高
+<Image
+  src='https://example.com/image.jpg'
+  mode='aspectFit'
+  style={{ width: '200px', height: '200px' }}
+/>
+
+// ❌ 错误：不设置宽高可能导致图片不显示
+<Image src='https://example.com/image.jpg' />
+```
+
+## 🛣️ 路由系统
+
+### ✅ 使用 Taro 路由 API，不使用 React Router
+
+```typescript
+// ✅ 正确：使用 Taro 路由 API
+import Taro from '@tarojs/taro'
+
+const handleNavigate = () => {
+  // 普通页面跳转（保留当前页面）
+  Taro.navigateTo({
+    url: '/pages/detail/index?id=123',
+  })
+
+  // 重定向（关闭当前页面）
+  Taro.redirectTo({
+    url: '/pages/login/index',
+  })
+
+  // 切换到 tabBar 页面
+  Taro.switchTab({
+    url: '/pages/index/index',
+  })
+
+  // 返回上一页
+  Taro.navigateBack({
+    delta: 1, // 返回层数
+  })
+
+  // 返回首页
+  Taro.reLaunch({
+    url: '/pages/index/index',
+  })
+}
+
+// ❌ 错误：使用 React Router
+import { useNavigate } from 'react-router-dom'
+
+const handleNavigate = () => {
+  const navigate = useNavigate()
+  navigate('/detail') // 小程序不支持！
+}
+```
+
+### 路由参数获取
+
+```typescript
+// ✅ 正确：使用 useLoad 或 useRouter 获取路由参数
+import { useLoad } from '@tarojs/taro'
+
+const DetailPage = () => {
+  useLoad((options) => {
+    // options 包含页面参数
+    const { id } = options
+    console.log('页面参数 id:', id)
+  })
+
+  return <View>详情页</View>
+}
+
+// 或者使用 useRouter
+import { useRouter } from '@tarojs/taro'
+
+const DetailPage = () => {
+  const router = useRouter()
+  const { id } = router.params
+
+  return <View>详情页 ID: {id}</View>
+}
+```
+
+### 页面栈限制
+
+**重要限制**：小程序页面栈最多 10 层
+
+```typescript
+// ⚠️ 注意：避免页面栈过深
+const handleDeepNavigate = () => {
+  // 如果当前已经有 9 层页面，再 navigateTo 会失败
+  // 建议使用 redirectTo 或 reLaunch
+  if (getCurrentPages().length >= 9) {
+    Taro.redirectTo({
+      url: '/pages/target/index',
+    })
+  } else {
+    Taro.navigateTo({
+      url: '/pages/target/index',
+    })
+  }
+}
+```
+
+## 🔄 生命周期
+
+### ✅ 页面生命周期（使用 Taro Hooks）
+
+```typescript
+import { useLoad, useReady, useShow, useHide, useUnload } from '@tarojs/taro'
+
+const MyPage = () => {
+  // 页面加载时触发（只触发一次，可获取页面参数）
+  useLoad((options) => {
+    console.log('页面加载', options)
+    // 获取页面参数
+    const { id } = options
+  })
+
+  // 页面初次渲染完成时触发（只触发一次）
+  useReady(() => {
+    console.log('页面渲染完成')
+    // 适合做 DOM 操作、初始化插件等
+  })
+
+  // 页面显示时触发（每次显示都触发）
+  useShow(() => {
+    console.log('页面显示')
+    // 适合刷新数据
+  })
+
+  // 页面隐藏时触发
+  useHide(() => {
+    console.log('页面隐藏')
+    // 适合暂停定时器、保存数据等
+  })
+
+  // 页面卸载时触发
+  useUnload(() => {
+    console.log('页面卸载')
+    // 适合清理资源
+  })
+
+  return <View>页面内容</View>
+}
+```
+
+### ✅ 组件生命周期（使用 React Hooks）
+
+```typescript
+// ✅ 组件可以使用标准的 React Hooks
+import { useEffect, useState } from 'react'
+
+const MyComponent = () => {
+  const [data, setData] = useState(null)
+
+  useEffect(() => {
+    // 组件挂载时执行
+    fetchData()
+
+    return () => {
+      // 组件卸载时清理
+      cleanup()
+    }
+  }, [])
+
+  return <View>组件内容</View>
+}
+```
+
+### 生命周期对照表
+
+| 页面生命周期 | Taro Hook | React Hook 替代 | 说明 |
+|------------|-----------|----------------|------|
+| `onLoad` | `useLoad` | ❌ 无直接替代 | 页面加载，可获取参数 |
+| `onReady` | `useReady` | ❌ 无直接替代 | 页面初次渲染完成 |
+| `onShow` | `useShow` | ❌ 无直接替代 | 页面显示 |
+| `onHide` | `useHide` | ❌ 无直接替代 | 页面隐藏 |
+| `onUnload` | `useUnload` | `useEffect` cleanup | 页面卸载 |
+
+## 💾 存储 API
+
+### ✅ 使用 Taro 存储 API，不使用 localStorage
+
+```typescript
+// ✅ 正确：使用 Taro 存储 API
+import Taro from '@tarojs/taro'
+
+// 存储数据（异步）
+await Taro.setStorage({
+  key: 'userToken',
+  data: 'token-123',
+})
+
+// 获取数据（异步）
+const res = await Taro.getStorage({
+  key: 'userToken',
+})
+console.log(res.data) // 'token-123'
+
+// 同步 API（不推荐，可能阻塞）
+Taro.setStorageSync('userToken', 'token-123')
+const token = Taro.getStorageSync('userToken')
+
+// 删除数据
+await Taro.removeStorage({ key: 'userToken' })
+
+// 清空所有数据
+await Taro.clearStorage()
+
+// ❌ 错误：使用 localStorage
+localStorage.setItem('userToken', 'token-123')
+const token = localStorage.getItem('userToken')
+```
+
+### 存储限制
+
+- **存储上限**：单个 key 最大 1MB
+- **总存储上限**：10MB
+- **数据持久化**：即使小程序关闭，数据也会保留
+
+## 🌐 网络请求
+
+### ✅ 使用 Taro.request，需要配置域名白名单
+
+```typescript
+// ✅ 正确：使用 Taro.request
+import Taro from '@tarojs/taro'
+
+const fetchData = async () => {
+  try {
+    const res = await Taro.request({
+      url: 'https://api.example.com/data',
+      method: 'GET',
+      header: {
+        'Content-Type': 'application/json',
+      },
+      data: {
+        id: 123,
+      },
+    })
+    console.log(res.data)
+  } catch (error) {
+    console.error('请求失败', error)
+  }
+}
+
+// ❌ 错误：使用 fetch 或 axios（小程序不支持）
+fetch('https://api.example.com/data') // 不支持！
+axios.get('https://api.example.com/data') // 不支持！
+```
+
+### 域名白名单配置
+
+**重要**：小程序需要在后台配置 request 合法域名
+
+1. 登录[微信公众平台](https://mp.weixin.qq.com/)
+2. 进入"开发" → "开发管理" → "开发设置"
+3. 在"服务器域名"中配置 request 合法域名
+
+```typescript
+// project.config.json 中可配置开发环境的域名校验
+{
+  "setting": {
+    "urlCheck": false  // 开发环境可关闭域名校验（仅开发时）
+  }
+}
+```
+
+### 网络请求限制
+
+- **必须使用 HTTPS**：不支持 HTTP
+- **需要配置域名白名单**：未配置的域名请求会失败
+- **超时时间**：默认 60 秒
+
+## 🎨 样式限制
+
+### ✅ 使用 rpx 单位（推荐）或 px
+
+```css
+/* ✅ 正确：使用 rpx（响应式像素） */
+.container {
+  width: 750rpx; /* 等于屏幕宽度 */
+  padding: 20rpx;
+  font-size: 28rpx;
+}
+
+/* ✅ 也可使用 px */
+.container {
+  width: 375px;
+  padding: 20px;
+  font-size: 14px;
+}
+
+/* ❌ 避免使用 rem、em、vw、vh（支持但不推荐） */
+.container {
+  width: 50rem; /* 不推荐 */
+  width: 50vw; /* 不推荐 */
+}
+```
+
+### rpx 单位说明
+
+- **rpx**：responsive pixel，响应式像素
+- **基准**：以 750rpx 为屏幕宽度
+- **换算**：iPhone 6 (375px) 上，1rpx = 0.5px
+- **优势**：自动适配不同屏幕尺寸
+
+### CSS 特性限制
+
+```css
+/* ❌ 不支持或有限制的 CSS 特性 */
+
+/* 1. position: fixed 在某些场景下不支持 */
+.fixed-element {
+  position: fixed; /* 在某些场景下可能不生效 */
+}
+
+/* 2. 不支持某些 CSS 选择器 */
+.container > .child { } /* 支持 */
+.container .child { } /* 支持 */
+.container:first-child { } /* 部分支持 */
+.container::before { } /* 部分支持 */
+.container:hover { } /* 不支持 */
+
+/* 3. 不支持某些 CSS 属性 */
+.element {
+  cursor: pointer; /* 不支持 */
+  user-select: none; /* 不支持 */
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1); /* 支持 */
+}
+
+/* ✅ 推荐：使用小程序支持的属性 */
+.element {
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 8rpx;
+  box-shadow: 0 2px 8rpx rgba(0,0,0,0.1);
+}
+```
+
+## 📦 包体积限制
+
+### 限制说明
+
+- **主包大小**：不超过 2MB
+- **单个分包大小**：不超过 2MB
+- **所有分包总和**：不超过 20MB
+
+### 优化建议
+
+```typescript
+// ✅ 1. 使用分包加载
+// app.config.ts
+export default defineAppConfig({
+  pages: [
+    'pages/index/index',
+  ],
+  subPackages: [
+    {
+      root: 'pages/subpackageA',
+      pages: [
+        'page1/index',
+        'page2/index',
+      ],
+    },
+  ],
+})
+
+// ✅ 2. 图片使用 CDN，不打包到代码中
+<Image src='https://cdn.example.com/image.jpg' />
+
+// ✅ 3. 代码分割，按需加载
+const LazyComponent = lazy(() => import('@/components/LazyComponent'))
+```
+
+## 🎯 事件系统
+
+### ✅ 使用 Taro 事件 API
+
+```typescript
+// ✅ 正确：事件处理
+import { View, Button } from '@tarojs/components'
+
+const MyComponent = () => {
+  const handleClick = (e) => {
+    // e 是 Taro 事件对象，不是原生 DOM 事件
+    console.log('点击事件', e)
+    // e.detail 包含事件详细信息
+    console.log('事件详情', e.detail)
+  }
+
+  const handleInput = (e) => {
+    // Input 组件的事件
+    console.log('输入值', e.detail.value)
+  }
+
+  return (
+    <View>
+      <Button onClick={handleClick}>点击</Button>
+      <Input onInput={handleInput} />
+    </View>
+  )
+}
+```
+
+### 事件绑定方式
+
+```typescript
+// ✅ bind：事件冒泡
+<View onClick={handleClick}>点击我（会冒泡）</View>
+
+// ✅ catch：阻止事件冒泡
+<View catchClick={handleClick}>点击我（不冒泡）</View>
+
+// ❌ 错误：小程序不支持 addEventListener
+element.addEventListener('click', handler) // 不支持！
+```
+
+## 📝 其他限制和注意事项
+
+### 1. 不能使用 DOM API
+
+```typescript
+// ❌ 错误：不能使用 DOM API
+document.getElementById('app')
+window.location.href = '/page'
+document.querySelector('.class')
+
+// ✅ 正确：使用 Taro API
+Taro.navigateTo({ url: '/pages/page/index' })
+```
+
+### 2. 不能使用浏览器 API
+
+```typescript
+// ❌ 错误：不能使用浏览器 API
+localStorage
+sessionStorage
+fetch
+XMLHttpRequest
+navigator
+location
+
+// ✅ 正确：使用 Taro API
+Taro.getStorage
+Taro.request
+Taro.getSystemInfo
+```
+
+### 3. 图片资源处理
+
+```typescript
+// ✅ 正确：图片放在 src/assets 或使用 CDN
+<Image src={require('@/assets/logo.png')} />
+<Image src='https://cdn.example.com/image.jpg' />
+
+// ⚠️ 注意：图片需要手动管理，不会自动优化
+// 建议使用 CDN 和图片压缩
+```
+
+### 4. 字体使用限制
+
+```css
+/* ⚠️ 注意：小程序不支持本地字体文件 */
+/* ❌ 错误：不支持 @font-face */
+@font-face {
+  font-family: 'CustomFont';
+  src: url('./font.woff2');
+}
+
+/* ✅ 正确：使用系统字体或网络字体 */
+.text {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+```
+
+### 5. 动画使用
+
+```typescript
+// ✅ 推荐：使用 CSS 动画
+<style>
+.animate {
+  animation: fadeIn 0.3s ease;
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+</style>
+
+// ✅ 也可使用 Taro.createAnimation API
+import Taro from '@tarojs/taro'
+
+const animation = Taro.createAnimation({
+  duration: 300,
+  timingFunction: 'ease',
+})
+```
+
+## 🚫 常见错误总结
+
+| 错误做法 | 正确做法 | 说明 |
+|---------|---------|------|
+| `<div>` | `<View>` | 使用 Taro 组件 |
+| `useNavigate()` | `Taro.navigateTo()` | 使用 Taro 路由 |
+| `localStorage` | `Taro.getStorage()` | 使用 Taro 存储 |
+| `fetch()` | `Taro.request()` | 使用 Taro 请求 |
+| `px` (推荐) | `rpx` | 使用响应式单位 |
+| `useEffect` (页面) | `useLoad` / `useShow` | 使用页面生命周期 |
+| `document.getElementById` | ❌ 不支持 | 不能使用 DOM API |
+
+## 📚 相关文档
+
+- [Taro 官方文档](https://docs.taro.zone/)
+- [微信小程序开发文档](https://developers.weixin.qq.com/miniprogram/dev/framework/)
+- [页面开发规范](mdc:.cursor/rules/page-development.mdc)
+- [React 开发规范](mdc:.cursor/rules/react-development.mdc)
